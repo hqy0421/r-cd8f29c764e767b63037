@@ -1,4 +1,4 @@
-import { box, bottomOf, intersection, rightOf } from '../drawing/geometry.js';
+import { box, bottomOf, edgeCells, intersection, rightOf } from '../drawing/geometry.js';
 
 export const TILE_UNITS = 256;
 const LEVELS = [0.125, 0.25, 0.5, 1, 2, 4];
@@ -14,6 +14,36 @@ export function tileBounds(col, row) {
 
 export function tileId(col, row, level, edition) {
   return edition + '/' + level + '/' + col + '/' + row;
+}
+
+export function tileCellKey(col, row) {
+  return col + ':' + row;
+}
+
+// 与 tileBounds 同一套 256u 网格，返回与矩形相交（含边界上的保守单元）的全部单元。
+export function tileCellsForRect(rect, tileSize = TILE_UNITS) {
+  const { colFrom, colTo, rowFrom, rowTo } = edgeCells(rect, tileSize);
+  const cells = [];
+  for (let row = rowFrom; row <= rowTo; row += 1) {
+    for (let col = colFrom; col <= colTo; col += 1) {
+      cells.push({ col, row });
+    }
+  }
+  return cells;
+}
+
+// 从 tileId 形式的缓存键解析网格单元；非标准键返回 null。
+export function cellFromTileKey(key) {
+  const parts = String(key).split('/');
+  if (parts.length !== 4) {
+    return null;
+  }
+  const col = Number(parts[2]);
+  const row = Number(parts[3]);
+  if (!Number.isInteger(col) || !Number.isInteger(row)) {
+    return null;
+  }
+  return { col, row };
 }
 
 export function coveringTiles(viewport, paper, level, edition) {

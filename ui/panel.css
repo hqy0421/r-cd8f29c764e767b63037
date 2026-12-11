@@ -56,6 +56,17 @@
     background: #005359;
   }
 
+  button.replacement-btn {
+    color: #6d2f75;
+    background: #f4eaf6;
+    border-color: #d3b3da;
+  }
+
+  button.replacement-btn:not(:disabled):hover {
+    background: #ecd9f0;
+    border-color: #b988c4;
+  }
+
   button[aria-pressed="true"] {
     background: #deede8;
     border-color: #7daea3;

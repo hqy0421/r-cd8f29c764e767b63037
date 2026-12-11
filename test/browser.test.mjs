@@ -4,6 +4,31 @@ import { readFile } from 'node:fs/promises';
 import { startServer } from '../tools/static.mjs';
 import { click, choose, loadInputFile, openChromium, stageReady, until } from './chromium.mjs';
 
+// CDP 下载时目录条目可能先于数据落盘可见；轮询直到文件可读且内容完整。
+async function readDownloaded(path, kind = 'any') {
+  const deadline = Date.now() + 10000;
+  let lastError = null;
+  while (Date.now() < deadline) {
+    try {
+      const data = await readFile(path);
+      let ready = data.length > 0;
+      if (ready && kind === 'png') {
+        ready = data.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' && data.length >= 24;
+      } else if (ready && kind === 'json') {
+        JSON.parse(data.toString('utf8'));
+      }
+      if (ready) {
+        return data;
+      }
+      lastError = new Error('download still incomplete, bytes=' + data.length);
+    } catch (error) {
+      lastError = error;
+    }
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  throw new Error('download not ready at ' + path + ': ' + (lastError?.message ?? lastError));
+}
+
 test('Chromium draws real paper, changes backend, and downloads verifiable artifacts', { timeout: 40000 }, async t => {
   const requests = [];
   const server = await startServer(0, pathname => requests.push(pathname));
@@ -34,19 +59,19 @@ test('Chromium draws real paper, changes backend, and downloads verifiable artif
   await click(browser, 'sample-frame');
   await click(browser, 'trace');
   const samplePath = await browser.getDownload(name => name === 'raster-frames.json');
-  const sample = JSON.parse(await readFile(samplePath, 'utf8'));
+  const sample = JSON.parse((await readDownloaded(samplePath, 'json')).toString('utf8'));
   assert.equal(sample.savedFrame.edition, 2);
   assert.ok(sample.savedFrame.trail.frames.some(value => value.tiles.length > 0));
 
   await choose(browser, 'scope', 'drawing');
   await click(browser, 'print');
   const pngPath = await browser.getDownload(name => name === 'press-exchange-r2-field.png');
-  const png = await readFile(pngPath);
+  const png = await readDownloaded(pngPath, 'png');
   assert.equal(png.readUInt32BE(16), 1200);
   assert.equal(png.readUInt32BE(20), 800);
   await click(browser, 'receipt');
   const receiptPath = await browser.getDownload(name => name.endsWith('-proof.json'));
-  const receipt = JSON.parse(await readFile(receiptPath, 'utf8'));
+  const receipt = JSON.parse((await readDownloaded(receiptPath, 'json')).toString('utf8'));
   assert.equal(receipt.sheet.edition, 2);
   assert.equal(receipt.image.bytes, png.length);
 

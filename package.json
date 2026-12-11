@@ -7,7 +7,8 @@
   "scripts": {
     "build": "node tools/build.mjs",
     "start": "node tools/serve.mjs",
-    "test": "node --test test/model.test.mjs test/raster.test.mjs test/proof.test.mjs",
-    "test:browser": "node --test test/browser.test.mjs"
+    "test": "node --test test/model.test.mjs test/raster.test.mjs test/proof.test.mjs test/relocation.test.mjs",
+    "test:browser": "node --test test/browser.test.mjs",
+    "test:relocation-browser": "node --test test/relocation-browser.test.mjs"
   }
 }

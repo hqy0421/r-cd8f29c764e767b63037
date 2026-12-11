@@ -1,3 +1,5 @@
+import { unionBox } from '../drawing/geometry.js';
+
 function round(value, digits = 2) {
   const scale = 10 ** digits;
   return Math.round(value * scale) / scale;
@@ -9,6 +11,23 @@ function paperRect(rect) {
     y: round(rect.y),
     width: round(rect.width),
     height: round(rect.height)
+  };
+}
+
+function replacementReceipt(plan) {
+  const replacement = plan?.replacement;
+  if (!replacement) {
+    return null;
+  }
+  return {
+    id: replacement.id,
+    title: replacement.title,
+    reversed: replacement.reversed,
+    editionFrom: replacement.editionFrom,
+    editionTo: replacement.editionTo,
+    from: paperRect(replacement.from.ink),
+    to: paperRect(replacement.to.ink),
+    pairBounds: paperRect(unionBox([replacement.from.bounds, replacement.to.bounds]))
   };
 }
 
@@ -36,7 +55,8 @@ export function makeReceipt(drawing, plan, result, selected) {
       heightMm: plan.stock.height,
       crop: paperRect(plan.crop),
       scope: plan.scope,
-      object: selected?.id ?? null
+      object: selected?.id ?? null,
+      replacement: replacementReceipt(plan)
     },
     ink: [...drawing.layers.values()].filter(layer => layer.visible)
       .map(layer => ({ id: layer.id, opacity: layer.opacity })),

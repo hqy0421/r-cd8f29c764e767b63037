@@ -21,6 +21,7 @@ function paperControls() {
       row([
         button('框线', 'guide', { pressed: 'false' }),
         button('下载 PNG', 'print', { primary: true }),
+        button('替换印样', 'print-replacement', { className: 'replacement-btn' }),
         button('下载签样单', 'receipt', { disabled: true })
       ]),
       status
@@ -129,6 +130,10 @@ export function renderPlan(sidebar, plan) {
     ['纸面', plan.stock.width + ' × ' + plan.stock.height + ' mm'],
     ['图像', plan.width + ' × ' + plan.height + ' px'],
     ['图面裁域', location + ' / ' + extent + ' u'],
+    ...(plan.replacement ? [[
+      '替换对照',
+      'R' + plan.replacement.editionFrom + ' 旧位 → R' + plan.replacement.editionTo + ' 新位'
+    ]] : []),
     ['拼版画布估计', bytesText(plan.bytes)],
     ...(plan.reduced ? [['密度', '按单边像素上限缩放']] : [])
   ]);

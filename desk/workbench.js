@@ -6,6 +6,7 @@ import { FrameLog } from '../observe/timing.js';
 import { TrialBook } from '../observe/trial.js';
 import { currentDraft, ProofJobs } from '../proof/jobs.js';
 import { planProof } from '../proof/plan.js';
+import { planReplacement } from '../proof/replacement.js';
 import { printProof } from '../proof/press.js';
 import { basename, jsonBlob, makeReceipt, saveBlob } from '../proof/receipt.js';
 import { RasterEngine } from '../raster/engine.js';
@@ -92,6 +93,7 @@ export class Workbench {
       'clear-measure': () => this.clearMeasure(),
       guide: control => this.toggleGuide(control),
       print: () => this.print(),
+      'print-replacement': () => this.printReplacement(),
       receipt: () => this.saveReceipt(),
       'sample-frame': () => this.saveSample('frame'),
       'sample-cold': () => this.saveSample('cold'),
@@ -268,23 +270,27 @@ export class Workbench {
     this.engine.request('测距模式');
   }
 
-  changedDrawing() {
+  changedDrawing(change) {
     this.showCamera();
     this.showSelection();
-    this.engine.invalidate(this.drawing.lastChange);
+    if (change?.regions?.length) {
+      this.engine.invalidateMoveChange(change, this.drawing.lastChange);
+    } else {
+      this.engine.invalidate(this.drawing.lastChange);
+    }
   }
 
   nudge() {
     const object = this.selection();
     if (object && this.drawing.move(object.id, 320, 0)) {
-      this.changedDrawing();
+      this.changedDrawing(this.drawing.lastMove);
     }
   }
 
   undo() {
     if (this.drawing.undo()) {
       renderLayers(this.side, this.drawing);
-      this.changedDrawing();
+      this.changedDrawing(this.drawing.lastUndoChange);
     }
   }
 
@@ -301,15 +307,39 @@ export class Workbench {
   }
 
   async print() {
+    await this.runPrint(this.proof, 'print');
+  }
+
+  // 交付覆盖旧、新笔迹位置的替换印样：切换范围设定、刷新计划与签单对照后立即出图。
+  async printReplacement() {
+    if (this.printing) {
+      return;
+    }
+    if (!this.drawing.lastMove) {
+      this.side.paper.status.textContent = '请先定位活动线并移动一次（例如“右移 320”），再出替换印样。';
+      return;
+    }
+    this.side.paper.scope.value = 'replacement';
+    const plan = planReplacement(this.drawing, this.camera, this.config(), this.selection());
+    this.proof = plan;
+    renderPlan(this.side, plan);
+    this.tray.refresh(this.draft());
+    await this.runPrint(plan, 'print-replacement');
+  }
+
+  async runPrint(job, action) {
     if (this.printing) {
       return;
     }
     this.printing = true;
-    const control = this.side.root.querySelector('[data-action=print]');
-    control.disabled = true;
+    const actionControl = this.side.root.querySelector('[data-action="' + action + '"]');
+    const printControl = this.side.root.querySelector('[data-action=print]');
+    if (actionControl) {
+      actionControl.disabled = true;
+    }
+    printControl.disabled = true;
     const { status } = this.side.paper;
     status.textContent = '正在拼版与编码';
-    const job = this.proof;
     const sheet = this.drawing.snapshot();
     try {
       const result = await printProof(sheet, job);
@@ -323,7 +353,10 @@ export class Workbench {
       status.textContent = '未生成印样。' + error.message;
     } finally {
       this.printing = false;
-      control.disabled = false;
+      if (actionControl) {
+        actionControl.disabled = false;
+      }
+      printControl.disabled = false;
     }
   }
 

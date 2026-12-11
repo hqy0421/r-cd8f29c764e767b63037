@@ -22,9 +22,13 @@ export function element(tag, options = {}, children = []) {
 }
 
 export function button(title, action, options = {}) {
+  const className = [options.primary ? 'primary' : '', options.className ?? '']
+    .map(value => value.trim())
+    .filter(Boolean)
+    .join(' ');
   return element('button', {
     text: title,
-    className: options.primary ? 'primary' : '',
+    className,
     attrs: {
       type: 'button',
       disabled: options.disabled ?? false,

@@ -1,5 +1,6 @@
 import { composite } from './compositor.js';
 import { coveringTiles, rasterLevel } from './grid.js';
+import { damageCells } from './damage.js';
 import { paintTile } from './ink.js';
 import { RasterQueue } from './queue.js';
 import { newSurface, resizeStage } from './surface.js';
@@ -24,6 +25,7 @@ export class RasterEngine {
     this.frameHandle = null;
     this.needsCoverage = true;
     this.reason = '开卷';
+    this.damageCells = [];
     this.frame = timestamp => this.draw(timestamp);
   }
 
@@ -38,7 +40,31 @@ export class RasterEngine {
   invalidate(reason) {
     this.cache.clear();
     this.queue.clear();
+    this.damageCells = [];
     this.request(reason, true);
+  }
+
+  // 局部失效：只清除旧/新笔迹实际触及的图块，其余驻留块改键到新版次后继续复用。
+  // regions 为图面坐标矩形（通常是移动前后的墨迹包围盒）；editions 给出改键的版次区间。
+  invalidateRegions(regions, reason, editions = null) {
+    const cells = damageCells(regions);
+    this.queue.clear();
+    this.cache.removeCells(cells);
+    if (editions && editions.editionFrom != null && editions.editionTo != null) {
+      this.cache.rekeyEdition(editions.editionFrom, editions.editionTo);
+    }
+    this.damageCells = cells;
+    this.request(reason, true);
+    return cells;
+  }
+
+  // 接受 Drawing 产出的对象移动对照记录。
+  invalidateMoveChange(change, reason) {
+    const regions = change?.regions ?? [change?.from?.ink, change?.to?.ink].filter(Boolean);
+    return this.invalidateRegions(regions, reason, {
+      editionFrom: change?.editionFrom,
+      editionTo: change?.editionTo
+    });
   }
 
   setDrawing(drawing, camera) {
@@ -120,6 +146,7 @@ export class RasterEngine {
       needed: this.tasks.length,
       visible: composition.count,
       drawn: composition.drawn,
+      damageCells: this.damageCells.map(cell => ({ ...cell })),
       pending: this.queue.size,
       stageBytes: composition.stageBytes,
       cache: this.cache.report(),

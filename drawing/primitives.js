@@ -75,6 +75,12 @@ export function shifted(object, dx, dy) {
   return next;
 }
 
+// 实际着墨范围：对象 bounds 只覆盖控制点/圆心，粗线的笔宽（含圆头笔帽）
+// 还要向四周扩 width/2；padding 用于覆盖光栅化抗锯齿的溢出。
+export function inkBounds(object, padding = 0) {
+  return inflate(object.bounds, (object.width ?? 0) / 2 + padding);
+}
+
 function pointInPolygon(point, vertices) {
   let inside = false;
   let a = vertices.at(-1);

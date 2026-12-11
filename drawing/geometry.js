@@ -73,6 +73,24 @@ export function boundingBox(points) {
   return boxFromEdges(left, top, right, bottom);
 }
 
+export function unionBox(rects) {
+  const list = rects.filter(Boolean);
+  if (list.length === 0) {
+    return null;
+  }
+  let left = Infinity;
+  let top = Infinity;
+  let right = -Infinity;
+  let bottom = -Infinity;
+  for (const rect of list) {
+    left = Math.min(left, rect.x);
+    top = Math.min(top, rect.y);
+    right = Math.max(right, rightOf(rect));
+    bottom = Math.max(bottom, bottomOf(rect));
+  }
+  return boxFromEdges(left, top, right, bottom);
+}
+
 export function edgeCells(rect, cellSize) {
   return {
     colFrom: Math.floor(rect.x / cellSize),

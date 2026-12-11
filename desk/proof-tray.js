@@ -11,7 +11,13 @@ function imageControl() {
 
 function entryLabel(entry) {
   const { sheet, paper } = entry.receipt;
-  const suffix = paper.scope === 'drawing' ? '整卷' : paper.scope === 'object' ? '选中线' : '视野';
+  const suffix = paper.scope === 'drawing'
+    ? '整卷'
+    : paper.scope === 'object'
+      ? '选中线'
+      : paper.scope === 'replacement'
+        ? '替换对照'
+        : '视野';
   return '#' + entry.id + ' · ' + sheet.title + ' R' + sheet.edition + ' · ' + suffix;
 }
 

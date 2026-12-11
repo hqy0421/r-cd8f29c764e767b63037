@@ -11,7 +11,7 @@ function pointMark(context, point, color) {
 }
 
 function textFlag(context, x, y, text, color) {
-  context.font = '12px system-ui';
+  context.font = '12px "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", system-ui, sans-serif';
   const width = context.measureText(text).width + 14;
   context.fillStyle = '#fffdf5';
   context.fillRect(x, y - 17, width, 20);
@@ -48,7 +48,35 @@ export function drawProofGuide(context, camera, plan) {
   if (rect.y - 4 > 20 && rect.x < camera.width - 150) {
     textFlag(context, Math.max(rect.x + 6, 8), rect.y - 4, title, style);
   }
+  if (plan.replacement) {
+    drawReplacementMarks(context, camera, plan.replacement);
+  }
   context.restore();
+}
+
+function drawWorldMarker(context, camera, rect, color, label) {
+  const screen = camera.fromWorldRect(rect);
+  context.save();
+  context.strokeStyle = color;
+  context.lineWidth = 1.6;
+  context.setLineDash([7, 5]);
+  context.strokeRect(screen.x, screen.y, screen.width, screen.height);
+  context.setLineDash([]);
+  if (screen.y - 6 > 18) {
+    textFlag(context, Math.max(screen.x, 6), screen.y - 4, label, color);
+  }
+  context.restore();
+}
+
+function drawReplacementMarks(context, camera, replacement) {
+  drawWorldMarker(
+    context, camera, replacement.from.ink, '#146bad',
+    '旧位 R' + replacement.editionFrom
+  );
+  drawWorldMarker(
+    context, camera, replacement.to.ink, '#894393',
+    '新位 R' + replacement.editionTo
+  );
 }
 
 export function drawMeasurement(context, camera, state) {
